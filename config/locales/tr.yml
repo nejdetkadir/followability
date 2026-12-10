@@ -1,0 +1,18 @@
+tr:
+  followability:
+    errors:
+      self: "Bu işlemi kendinize uygulayamazsınız."
+      invalid_target: "Bu kayıt takip edilemez, engellenemez veya sessize alınamaz."
+      not_followable: "Bu türdeki kayıtları takip edemezsiniz."
+      blocked: "Bu hesabı engellediniz."
+      blocked_by: "Bu hesap sizi engelledi."
+      already_following: "Bu hesabı zaten takip ediyorsunuz."
+      already_requested: "Bu hesaba zaten takip isteği gönderdiniz."
+      already_blocking: "Bu hesabı zaten engellediniz."
+      already_muting: "Bu hesabı zaten sessize aldınız."
+      not_following: "Bu hesabı takip etmiyorsunuz."
+      no_request: "Bekleyen bir takip isteği yok."
+      not_follower: "Bu hesap sizi takip etmiyor."
+      not_blocking: "Bu hesabı engellemediniz."
+      not_muting: "Bu hesabı sessize almadınız."
+      record_invalid: "İlişki kaydedilemedi."

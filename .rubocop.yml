@@ -27,3 +27,10 @@ Metrics/AbcSize:
 
 Metrics/BlockLength:
   Max: 30
+
+Metrics/ParameterLists:
+  CountKeywordArgs: false
+
+Metrics/ClassLength:
+  Exclude:
+    - 'test/**/*'
