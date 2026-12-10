@@ -1,277 +1,200 @@
 [![Gem Version](https://badge.fury.io/rb/followability.svg)](https://badge.fury.io/rb/followability)
-![test](https://github.com/nejdetkadir/followability/actions/workflows/test.yml/badge.svg?branch=main)
-![rubocop](https://github.com/nejdetkadir/followability/actions/workflows/rubocop.yml/badge.svg?branch=main)
-[![Ruby Style Guide](https://img.shields.io/badge/code_style-rubocop-brightgreen.svg)](https://github.com/rubocop/rubocop)
-![Ruby Version](https://img.shields.io/badge/ruby_version->=_2.7.0-blue.svg)
+[![test](https://github.com/nejdetkadir/followability/actions/workflows/test.yml/badge.svg)](https://github.com/nejdetkadir/followability/actions/workflows/test.yml)
+[![rubocop](https://github.com/nejdetkadir/followability/actions/workflows/rubocop.yml/badge.svg)](https://github.com/nejdetkadir/followability/actions/workflows/rubocop.yml)
 
 # Followability
-Implements the social network followable functionality for your Active Record models
+
+Follows, follow requests, blocks and mutes for Active Record models.
+
+```ruby
+class User < ApplicationRecord
+  followability
+end
+
+alice.follow(bob)          # => #<Followability::Result action=:follow status=:following>
+alice.following?(bob)      # => true
+bob.followers              # => [alice]
+bob.block(alice)           # removes follows in both directions
+alice.follow(bob).message  # => "This user has blocked you."
+```
+
+- **Public and private accounts.** Follows are direct by default. A target can require
+  approval, and then a follow becomes a request it can accept or decline.
+- **Block and mute.** A block removes existing follows in both directions and prevents new
+  ones. A mute changes nothing about follows and is there for filtering feeds.
+- **Friendship mode.** Accepting a request creates a mutual follow, and unfollowing removes
+  both directions.
+- **Any model can follow any model.** For example, users can follow users and companies.
+  STI subclasses are handled.
+- **Counter caches** (optional) are updated atomically and can be recomputed.
+- **Events** go through `ActiveSupport::Notifications` once the transaction commits, which
+  makes them a good place for notifications, Turbo Streams or jobs.
+- **Data integrity.** A unique index allows one row per relationship, and concurrent
+  requests can't create duplicates.
 
 ## Requirements
-- Ruby >= 2.7
-- Rails (Active Record) >= 7.0, including Rails 8.x
+
+- Ruby >= 3.2
+- Active Record >= 7.2 (Rails 7.2, 8.0, 8.1). Tested on SQLite, PostgreSQL and MySQL.
 
 ## Installation
-Install the gem and add to the application's Gemfile by executing:
+
 ```bash
-$ bundle add followability
+bundle add followability
+bin/rails generate followability:install
+bin/rails db:migrate
 ```
 
-If bundler is not being used to manage dependencies, install the gem by executing:
-```bash
-$ gem install followability
-```
+Upgrading from 1.x? See [docs/upgrading-to-2.0.md](docs/upgrading-to-2.0.md). The API, the
+schema and the defaults changed, and `rails g followability:upgrade` migrates your data.
 
-Run the generator for creating database migration and copying localization files.
-```bash
-$ rails g followability:install
-```
-
-## Usage
-Simply drop in `followability` to a model:
+## Quick start
 
 ```ruby
-class User < ActiveRecord::Base
+class User < ApplicationRecord
   followability
-end
-```
 
-Now, instances of `User` have followability.
-```ruby
-User.followability?
-# => true
-```
-
-### Following actions
-Available methods:
-- decline_follow_request_of
-- remove_follow_request_for
-- send_follow_request_to
-- unfollow
-- following?
-- mutual_following_with?
-- sent_follow_request_to?
-
-### Usage
-```ruby
-@foo = User.first
-@bar = User.last
-
-@foo.send_follow_request_to(@bar)
-# => true
-
-@foo.sent_follow_request_to?(@bar)
-# => true
-
-@bar.decline_follow_request_of(@foo)
-# => true
-
-@bar.accept_follow_request_of(@foo)
-# => false
-
-@bar.errors.full_messages
-# => [...]
-
-@bar.unfollow(@foo)
-# => false
-
-@bar.errors.full_messages
-# => [...]
-
-@foo.remove_follow_request_for(@bar)
-# => false
-
-@foo.errors.full_messages
-# => [...]
-
-@foo.mutual_following_with?(@bar)
-# => false
-
-@bar.following?(@foo)
-# => false
-```
-
-### Blocking actions
-Available methods:
-- block
-- unblock
-- blocked?
-- blocked_by?
-
-### Usage
-```ruby
-@foo.block(@bar)
-# => true
-
-@foo.blocked?(@bar)
-# => true
-
-@bar.blocked_by?(@foo)
-# => true
-
-@foo.unblock(@bar)
-# => true
-```
-
-### Common
-Available methods:
-- myself?
-
-### Usage
-```ruby
-class User < ActiveRecord::Base
-  followability
-  
-  def follow_request_removed_by_someone(record, _callback_name)
-    unless myself?(record)
-      # Do something
-    end
+  # Optional: private accounts approve follows.
+  def follow_approval_required?(follower)
+    private_account?
   end
 end
 ```
 
-### Relations
-Available methods:
-- follow_requests
-- pending_requests
-- followerable_relationships
-- followable_relationships
-- followers
-- following
-- blocks
-- blockers
+Every action returns a `Followability::Result`:
 
-### Usage
 ```ruby
-@foo.follow_requests
-# => [#<Followability::Relationship ...>]
+result = alice.follow(bob)
+result.success?      # => true
+result.status        # => :following, or :requested when bob requires approval
+result.relationship  # => #<Followability::Relationship ...>
 
-@foo.pending_requests
-# => [#<Followability::Relationship ...>]
-
-@foo.followerable_relationships
-# => [#<Followability::Relationship ...>]
-
-@foo.followable_relationships
-# => [#<Followability::Relationship ...>]
-
-@foo.followers
-# => [#<User ...>]
-
-@foo.following
-# => [#<User ...>]
-
-@foo.blocks
-# => [#<User ...>]
-
-@foo.blockers
-# => [#<User ...>]
+result = alice.follow(alice)
+result.success?      # => false
+result.error         # => :self
+result.message       # => "You can't do this to yourself."
 ```
 
-### Callback Methods
-Available methods:
-- follow_request_sent_to_me
-- follow_request_sent_to_someone
-- follow_request_accepted_by_me
-- follow_request_accepted_by_someone
-- follow_request_declined_by_me
-- follow_request_declined_by_someone
-- follow_request_removed_by_me
-- follow_request_removed_by_someone
-- followable_blocked_by_me
-- followable_blocked_by_someone
-- followable_unblocked_by_me
-- followable_unblocked_by_someone
-- unfollowed_by_me
-- unfollowed_by_someone
-- followability_triggered
+> A `Result` is always truthy. Write `if user.follow(other).success?`, not
+> `if user.follow(other)`.
 
-Every callback is called with two arguments: the other participant of the action and the callback name.
+Bang methods raise instead of returning a failed result:
 
-### Usage
 ```ruby
-class User < ActiveRecord::Base
-  followability
+alice.follow!(bob)  # raises Followability::BlockedError if bob blocks alice
+```
 
-  def follow_request_sent_to_me(record, _callback_name)
-    Notifications::FollowRequestSentToMeJob.perform_later(from_id: record.id)
+In a controller:
+
+```ruby
+def create
+  result = current_user.follow(User.find(params[:user_id]))
+
+  if result.success?
+    redirect_back fallback_location: root_path,
+                  notice: result.status == :requested ? "Request sent" : "Following"
+  else
+    redirect_back fallback_location: root_path, alert: result.message
   end
-
-  def follow_request_sent_to_someone(record, _callback_name); end
-  def follow_request_accepted_by_me(record, _callback_name); end
-  def follow_request_accepted_by_someone(record, _callback_name); end
-  def follow_request_declined_by_me(record, _callback_name); end
-  def follow_request_declined_by_someone(record, _callback_name); end
-  def follow_request_removed_by_me(record, _callback_name); end
-  def follow_request_removed_by_someone(record, _callback_name); end
-  def followable_blocked_by_me(record, _callback_name); end
-  def followable_blocked_by_someone(record, _callback_name); end
-  def followable_unblocked_by_me(record, _callback_name); end
-  def followable_unblocked_by_someone(record, _callback_name); end
-  def unfollowed_by_me(record, _callback_name); end
-
-  def unfollowed_by_someone(record, _callback_name)
-    Followability::RemoveFollowedUserJob.perform_later(user_id: record.id)
-  end
-
-  def followability_triggered(record, callback_name); end
 end
 ```
 
-## I18n
-```yml
----
-en:
-  followability:
-    errors:
-      block:
-        unblock:
-          myself: 'You can not run this action for yourself'
-        block:
-          myself: 'You can not run this action for yourself'
-          blocked_by: 'You can not block to who blocked to you'
-          already_blocked: '%{klass} already blocked'
-          not_blocked_for_blocking: 'You can not unblock to %{klass} because was not blocked'
-      follow:
-        unfollow:
-          myself: 'You can not run this action for yourself'
-          empty_relation: 'You can not unfollow to %{klass} because was not followed'
-        decline_follow_request_of:
-          myself: 'You can not run this action for yourself'
-          empty_relation: 'You can not decline follow request of %{klass} because was not sent'
-        accept_follow_request_of:
-          myself: 'You can not run this action for yourself'
-          empty_relation: 'You can not accept follow request of %{klass} because was not sent'
-        remove_follow_request_for:
-          empty_relation: 'You can not remove follow request of %{klass} because was not sent'
-          myself: 'You can not run this action for yourself'
-        send_follow_request_to:
-          myself: 'You can not run this action for yourself'
-          blocked_by: 'You can not send follow request to who blocked to you'
-          following: 'You are already following to %{klass}'
-          already_sent: 'You are already sent follow request'
-          blocked: 'You can not send follow request to blocked %{klass}'
+## API at a glance
+
+| Actions | Predicates (never raise, `false` for `nil`) | Lists (chainable relations) |
+|---|---|---|
+| `follow(target)` | `following?(r)` | `followers(type = self)` |
+| `unfollow(target)` | `followed_by?(r)` | `following(type = self)` |
+| `accept_follow_request(follower)` | `friends_with?(r)` | `friends` |
+| `decline_follow_request(follower)` | `follow_requested?(r)` (I asked) | `incoming_follow_requests(type = self)` |
+| `cancel_follow_request(target)` | `follow_request_from?(r)` (they asked) | `outgoing_follow_requests(type = self)` |
+| `remove_follower(follower)` | `blocking?(r)` / `blocked_by?(r)` | `blocking` / `blockers` |
+| `block(target)` / `unblock(target)` | `muting?(r)` / `muted_by?(r)` | `muting` |
+| `mute(target)` / `unmute(target)` | | |
+
+Every action has a bang variant (`follow!`, `block!`, ...).
+
+Class scopes for feeds and suggestions:
+
+```ruby
+Post.where(user: User.followed_by(current_user))
+User.followers_of(bob)
+
+User.where.not(id: current_user)
+    .not_blocked_by(current_user)    # people I block
+    .not_blocking(current_user)      # people who block me
+    .not_muted_by(current_user)
 ```
 
-## Mentioned Youtube Video
-![Friend Request And Followers - Followability Gem | Ruby On Rails 7 Tutorial](docs/youtube-video.jpeg)
+The full reference, with every status, error code and event, is in
+[docs/api.md](docs/api.md).
 
-You can watch [@Deanout](https://github.com/Deanout)'s [Friend Request And Followers - Followability Gem | Ruby On Rails 7 Tutorial Video](https://www.youtube.com/watch?v=UVa1QPaITQM) on Youtube.
+## Options
+
+```ruby
+followability can_follow: %w[User Company],  # types this model may follow (default: itself)
+              friendship: true,              # accepting creates a mutual follow
+              counter_cache: true            # followers_count / following_count columns
+```
+
+Counter caches need two columns: `bin/rails g followability:counter_cache User`.
+
+## Events
+
+```ruby
+# config/initializers/followability.rb
+Followability.subscribe(:follow_requested) do |event|
+  FollowRequestNotifier.with(follower: event.payload[:actor]).deliver(event.payload[:target])
+end
+```
+
+The events are `follow`, `follow_requested`, `follow_request_accepted`,
+`follow_request_declined`, `follow_request_cancelled`, `unfollow`, `follower_removed`,
+`block`, `unblock`, `mute` and `unmute`. Each payload is `{ actor:, target:, relationship: }`.
+
+## Guides
+
+- [Getting started](docs/getting-started.md)
+- [Concepts: data model, results, errors](docs/concepts.md)
+- [API reference](docs/api.md)
+- Recipes:
+  - [Public and private accounts (Instagram-style)](docs/guides/private-accounts.md)
+  - [Friendships (Facebook-style)](docs/guides/friendships.md)
+  - [Blocking and muting](docs/guides/blocking-and-muting.md)
+  - [Feeds, suggestions and avoiding N+1](docs/guides/feeds-and-queries.md)
+  - [Notifications and Turbo Streams](docs/guides/notifications.md)
+  - [Following other models](docs/guides/cross-model.md)
+  - [Counter caches](docs/guides/counter-caches.md)
+  - [Controllers and JSON APIs](docs/guides/controllers.md)
+  - [Testing your app](docs/guides/testing.md)
+- [Upgrading from 1.x](docs/upgrading-to-2.0.md)
+
+## Using an AI coding assistant?
+
+[`llms.txt`](llms.txt) indexes the docs, and [`llms-full.txt`](llms-full.txt) contains all
+of them in one file. Give either to your assistant so it uses the 2.0 API instead of
+guessing from 1.x examples. Contributors' agents should read [AGENTS.md](AGENTS.md).
 
 ## Development
 
-After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake test` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
+```bash
+bin/setup
+bundle exec rake                               # tests + rubocop
+DB=postgresql bundle exec rake test            # needs DATABASE_URL or a local postgres
+RAILS_VERSION="~> 7.2.0" bundle update && bundle exec rake test
+```
 
-To install this gem onto your local machine, run `bundle exec rake install`. To release a new version, update the version number in `version.rb`, and then run `bundle exec rake release`, which will create a git tag for the version, push git commits and the created tag, and push the `.gem` file to [rubygems.org](https://rubygems.org).
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Contributing
+## Credits
 
-Bug reports and pull requests are welcome on GitHub at https://github.com/nejdetkadir/followability. This project is intended to be a safe, welcoming space for collaboration, and contributors are expected to adhere to the [code of conduct](https://github.com/nejdetkadir/followability/blob/main/CODE_OF_CONDUCT.md).
+[@Deanout](https://github.com/Deanout)'s
+[Friend Request And Followers](https://www.youtube.com/watch?v=UVa1QPaITQM) video introduced
+many people to this gem. It shows the 1.x API; the
+[upgrade guide](docs/upgrading-to-2.0.md) maps every 1.x method used there to its 2.0
+equivalent.
 
 ## License
 
-The gem is available as open source under the terms of the [MIT License](LICENSE).
-
-## Code of Conduct
-
-Everyone interacting in the Followability project's codebases, issue trackers, chat rooms and mailing lists is expected to follow the [code of conduct](https://github.com/nejdetkadir/followability/blob/main/CODE_OF_CONDUCT.md).
+MIT. See [LICENSE](LICENSE). Everyone interacting with the project is expected to follow the
+[code of conduct](CODE_OF_CONDUCT.md).

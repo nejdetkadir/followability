@@ -36,6 +36,7 @@ module Followability
     end
 
     class << self
+      # Applies the +followability+ declaration to +klass+.
       # @api private
       def setup(klass, **options)
         validate_declaration!(klass)
@@ -86,6 +87,7 @@ module Followability
         type.where(type.primary_key => ids)
       end
 
+      # Turns a class, class name or symbol into a class.
       # @api private
       def resolve_type(type)
         case type

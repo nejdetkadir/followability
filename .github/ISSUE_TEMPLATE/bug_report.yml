@@ -1,0 +1,69 @@
+name: Bug report
+description: Something doesn't work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting! A runnable reproduction gets bugs fixed fastest.
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: followability, Rails, Ruby and database
+      placeholder: followability 2.0.0, Rails 8.1.1, Ruby 3.4.7, PostgreSQL 17
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction
+      description: Edit this script until it shows the bug, then paste it here.
+      render: ruby
+      value: |
+        require "bundler/inline"
+
+        gemfile(true) do
+          source "https://rubygems.org"
+          gem "activerecord"
+          gem "sqlite3"
+          gem "followability"
+        end
+
+        require "active_record"
+        require "followability"
+        require "minitest/autorun"
+
+        ActiveRecord::Base.establish_connection(adapter: "sqlite3", database: ":memory:")
+        ActiveRecord::Schema.define do
+          create_table(:users) { |t| t.string :name }
+          create_table :followability_relationships do |t|
+            t.references :followerable, polymorphic: true, null: false
+            t.references :followable, polymorphic: true, null: false
+            t.integer :kind, null: false
+            t.integer :status, null: false, default: 1
+            t.timestamps
+          end
+          add_index :followability_relationships,
+                    %i[followerable_type followerable_id followable_type followable_id kind], unique: true
+        end
+
+        class User < ActiveRecord::Base
+          followability
+        end
+
+        class BugTest < Minitest::Test
+          def test_bug
+            alice = User.create!(name: "alice")
+            bob = User.create!(name: "bob")
+
+            assert_predicate alice.follow(bob), :success?
+          end
+        end
+    validations:
+      required: true

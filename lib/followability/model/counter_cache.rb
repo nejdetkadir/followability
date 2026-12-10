@@ -5,6 +5,7 @@ module Followability
     # Maintains +followers_count+ and +following_count+ for models declared
     # with +counter_cache: true+. Counts include accepted follows of every type.
     module CounterCache
+      # Counter column updated for each side of a follow.
       COLUMNS = { followable: 'followers_count', followerable: 'following_count' }.freeze
 
       class << self

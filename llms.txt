@@ -1,0 +1,38 @@
+# followability
+
+> Ruby gem that adds follows, follow requests, blocks and mutes to Active Record models (Ruby >= 3.2, Rails >= 7.2). Declare `followability` on a model; actions such as `follow`, `block` and `accept_follow_request` return a `Followability::Result`, and events go through ActiveSupport::Notifications.
+
+Things to know before writing code with this gem (version 2.x):
+
+- Actions return a `Followability::Result`, which is always truthy. Check `result.success?`; read `result.status`, `result.error` and `result.message`. Bang variants (`follow!`) raise `Followability::ActionError` subclasses.
+- Follows are direct unless the target defines `follow_approval_required?(follower)` returning true; then `follow` creates a request (`status: :requested`).
+- 1.x names such as `send_follow_request_to`, `accept_follow_request_of`, `myself?`, `blocked?` and model callbacks like `follow_request_sent_to_me` do not exist in 2.x. Use the upgrade guide's mapping.
+- `block` removes follows in both directions. `mute` does not change follows.
+- Predicates return false for nil and never raise; lists and class scopes (`User.followed_by(user)`) are chainable relations.
+- Run `rails g followability:install` for the table, `rails g followability:counter_cache Model` for counters, and `rails g followability:upgrade` to migrate 1.x data.
+
+## Docs
+
+- [README](https://raw.githubusercontent.com/nejdetkadir/followability/main/README.md): overview, installation, API at a glance
+- [Getting started](https://raw.githubusercontent.com/nejdetkadir/followability/main/docs/getting-started.md): install, declare, follow, private accounts, results
+- [Concepts](https://raw.githubusercontent.com/nejdetkadir/followability/main/docs/concepts.md): data model, rules, Result, error codes, transactions, messages
+- [API reference](https://raw.githubusercontent.com/nejdetkadir/followability/main/docs/api.md): every option, action, status, error, predicate, list, scope, event and generator
+- [Upgrading from 1.x](https://raw.githubusercontent.com/nejdetkadir/followability/main/docs/upgrading-to-2.0.md): method and callback mapping, data migration
+
+## Guides
+
+- [Public and private accounts](https://raw.githubusercontent.com/nejdetkadir/followability/main/docs/guides/private-accounts.md): approval hook, request inbox, follow button states
+- [Friendships](https://raw.githubusercontent.com/nejdetkadir/followability/main/docs/guides/friendships.md): mutual follows with `friendship: true`
+- [Blocking and muting](https://raw.githubusercontent.com/nejdetkadir/followability/main/docs/guides/blocking-and-muting.md): rules, visibility scopes
+- [Feeds and queries](https://raw.githubusercontent.com/nejdetkadir/followability/main/docs/guides/feeds-and-queries.md): feeds, suggestions, avoiding N+1, pagination
+- [Notifications](https://raw.githubusercontent.com/nejdetkadir/followability/main/docs/guides/notifications.md): events with noticed and Turbo Streams
+- [Following other models](https://raw.githubusercontent.com/nejdetkadir/followability/main/docs/guides/cross-model.md): `can_follow`, type arguments, STI
+- [Counter caches](https://raw.githubusercontent.com/nejdetkadir/followability/main/docs/guides/counter-caches.md): columns, recomputing
+- [Controllers and JSON APIs](https://raw.githubusercontent.com/nejdetkadir/followability/main/docs/guides/controllers.md): handling results, HTTP statuses, rescue_from
+- [Testing your app](https://raw.githubusercontent.com/nejdetkadir/followability/main/docs/guides/testing.md): fixtures, events in tests
+
+## Optional
+
+- [Full documentation in one file](https://raw.githubusercontent.com/nejdetkadir/followability/main/llms-full.txt)
+- [2.0 design document](https://raw.githubusercontent.com/nejdetkadir/followability/main/docs/design/2.0.md): decisions and the evidence behind them
+- [Changelog](https://raw.githubusercontent.com/nejdetkadir/followability/main/CHANGELOG.md)

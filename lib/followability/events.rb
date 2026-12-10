@@ -16,6 +16,7 @@ module Followability
     unmute
   ].freeze
 
+  # Suffix of every notification name, as in "follow.followability".
   EVENT_NAMESPACE = 'followability'
 
   class << self
@@ -37,6 +38,7 @@ module Followability
       "#{event}.#{EVENT_NAMESPACE}"
     end
 
+    # Publishes an event; called by {Result#publish}.
     # @api private
     def instrument(event, payload)
       ActiveSupport::Notifications.instrument(event_name(event), payload)
