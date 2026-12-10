@@ -19,17 +19,12 @@ module Followability
         @target = target
       end
 
-      def call(check_followable:)
+      def call(check_followable:, &)
         if (code = precondition_error(check_followable))
           return failure(code)
         end
 
-        result = actor.class.transaction(requires_new: true) { yield self }
-        result.publish
-      rescue ActiveRecord::RecordNotUnique
-        failure(already_exists_error)
-      rescue ActiveRecord::RecordInvalid => e
-        failure(:record_invalid, e.record)
+        perform(&).publish
       end
 
       def success(status, relationship, event:)
@@ -71,6 +66,40 @@ module Followability
       end
 
       private
+
+      # Runs the action in a transaction on every connection pool involved, after
+      # locking both participants, so concurrent actions on the same pair run one
+      # after the other. Lost unique-index races become results.
+      def perform
+        within_transactions(transaction_classes) do
+          lock_participants!
+          yield self
+        end
+      rescue ActiveRecord::RecordNotUnique
+        failure(already_exists_error)
+      rescue ActiveRecord::RecordInvalid => e
+        failure(:record_invalid, e.record)
+      end
+
+      # Relationship first, then the participants' classes when they use other pools.
+      def transaction_classes
+        [Relationship, actor.class, target.class].uniq(&:connection_pool)
+      end
+
+      def within_transactions(classes, &block)
+        return yield if classes.empty?
+
+        classes.first.transaction(requires_new: true) { within_transactions(classes.drop(1), &block) }
+      end
+
+      # SELECT ... FOR UPDATE on both records, always in the same order to avoid
+      # deadlocks. SQLite ignores row locks; its transactions are already serialized.
+      def lock_participants!
+        [actor, target].sort_by { |record| [record.class.polymorphic_name, record.id.to_s] }.each do |record|
+          klass = record.class.base_class
+          klass.unscoped.where(klass.primary_key => record.id).lock.pluck(klass.primary_key)
+        end
+      end
 
       def precondition_error(check_followable)
         return :record_invalid unless actor.persisted?

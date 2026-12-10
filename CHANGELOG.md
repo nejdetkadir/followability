@@ -30,6 +30,7 @@ migrates 1.x data.
 - Generators: `followability:upgrade` and `followability:counter_cache`, plus a
   `--primary-key-type` option for `followability:install` (UUID support).
 - A Turkish locale.
+- `Followability.parent_class` for apps whose models use a non-default database connection.
 - `llms.txt` / `llms-full.txt`, `AGENTS.md`, RBS signatures and YARD documentation.
 - CI on Ruby 3.2–4.0 × Rails 7.2–8.1 × SQLite, PostgreSQL and MySQL.
 
@@ -45,6 +46,11 @@ migrates 1.x data.
 - **Breaking:** requires Ruby >= 3.2 and Active Record >= 7.2; the only runtime dependencies
   are `activerecord` and `activesupport`.
 - Locales load from the gem; copying them is optional (`--locales`).
+- Actions lock both participants' rows, so concurrent actions on the same pair (double
+  submissions, follow vs. block, mutual blocks) can't corrupt data or deadlock.
+- The generated associations are read-only; writers such as `following << user` raise.
+- Declaring followability on a model that already defines one of its methods raises
+  `ConfigurationError` instead of silently replacing it.
 
 ### Fixed
 

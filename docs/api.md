@@ -33,7 +33,11 @@ followability(can_follow: nil, friendship: false, counter_cache: false)
 
 - `Model.followability?` returns `true` for declared models (and their STI subclasses) and
   `false` for any other Active Record model.
-- Declaring twice, or on an STI subclass, raises `Followability::ConfigurationError`.
+- Declaring twice, on an STI subclass, or on a model that already defines one of the
+  methods or associations followability adds, raises `Followability::ConfigurationError`.
+- Destroying a record destroys its relationship rows one by one, so counter caches and
+  validations stay right. For accounts with very many followers, do that in a background
+  job.
 
 ## Approval hook
 
@@ -109,6 +113,9 @@ All lists are chainable `ActiveRecord::Relation`s.
 | `blocking` / `blockers` | records I block / that block me |
 | `muting` | records I mute |
 | `outgoing_followability_relationships` / `incoming_followability_relationships` | the raw `Followability::Relationship` rows |
+
+The associations are read-only; writers such as `<<`, `delete`, `clear` and `following=`
+raise `Followability::Error`.
 
 Without an argument, `followers`, `following`, `incoming_follow_requests`,
 `outgoing_follow_requests`, `blocking`, `blockers` and `muting` are `has_many :through`

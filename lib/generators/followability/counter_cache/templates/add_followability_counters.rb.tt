@@ -1,21 +1,27 @@
 class <%= migration_class_name %> < ActiveRecord::Migration<%= migration_version %>
   def up
-    add_column :<%= table_name %>, :followers_count, :integer, null: false, default: 0
-    add_column :<%= table_name %>, :following_count, :integer, null: false, default: 0
+    model = "<%= class_name %>".constantize
+    add_column model.table_name, :followers_count, :integer, null: false, default: 0
+    add_column model.table_name, :following_count, :integer, null: false, default: 0
+
+    table = connection.quote_table_name(model.table_name)
+    id = "#{table}.#{connection.quote_column_name(model.primary_key)}"
+    type = connection.quote(model.polymorphic_name)
 
     execute <<~SQL
-      UPDATE <%= table_name %> SET
+      UPDATE #{table} SET
         followers_count = (SELECT COUNT(*) FROM followability_relationships r
-                           WHERE r.followable_type = '<%= class_name %>' AND r.followable_id = <%= table_name %>.id
+                           WHERE r.followable_type = #{type} AND r.followable_id = #{id}
                              AND r.kind = 0 AND r.status = 1),
         following_count = (SELECT COUNT(*) FROM followability_relationships r
-                           WHERE r.followerable_type = '<%= class_name %>' AND r.followerable_id = <%= table_name %>.id
+                           WHERE r.followerable_type = #{type} AND r.followerable_id = #{id}
                              AND r.kind = 0 AND r.status = 1)
     SQL
   end
 
   def down
-    remove_column :<%= table_name %>, :following_count
-    remove_column :<%= table_name %>, :followers_count
+    model = "<%= class_name %>".constantize
+    remove_column model.table_name, :following_count
+    remove_column model.table_name, :followers_count
   end
 end

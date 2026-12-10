@@ -34,6 +34,15 @@ module Followability
         Model.records(Model.resolve_type(type), outgoing_followability_relationships.follow.requested, :followable)
       end
 
+      Associations.names.each do |name|
+        ids = :"#{name.to_s.singularize}_ids="
+        [:"#{name}=", ids].each do |writer|
+          define_method(writer) do |*|
+            raise Followability::Error, "#{name} is read-only; use the followability actions instead"
+          end
+        end
+      end
+
       # @return [ActiveRecord::Relation] records with mutual accepted follows
       def friends
         followability_config.base_class.followed_by(self).followers_of(self)
