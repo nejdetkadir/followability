@@ -1,39 +1,31 @@
 # frozen_string_literal: true
 
-require 'rails/generators'
+require_relative '../migration_helpers'
 
 module Followability
   module Generators
+    # rails g followability:install
     class InstallGenerator < Rails::Generators::Base
+      include MigrationHelpers
+
       source_root File.expand_path('templates', __dir__)
 
-      def create_migration
-        invoke 'migration', migration_args
-        copy_file locale_source, locale_destination
+      class_option :locales, type: :boolean, default: false,
+                             desc: 'Copy the locale files into config/locales to customize them'
+
+      desc 'Creates the followability_relationships migration.'
+
+      def create_migration_file
+        migration_template 'create_followability_relationships.rb.tt',
+                           File.join(db_migrate_path, 'create_followability_relationships.rb')
       end
 
-      def fields_command
-        %w[
-          followerable:belongs_to{polymorphic}
-          followable:belongs_to{polymorphic}
-          status:integer
-        ]
-      end
+      def copy_locales
+        return unless options[:locales]
 
-      def locale_source
-        File.expand_path('../../../../config/locales/en.yml', __dir__)
-      end
-
-      def locale_destination
-        'config/locales/followability.en.yml'
-      end
-
-      def migration_name
-        'CreateFollowabilityRelationships'
-      end
-
-      def migration_args
-        [migration_name].concat(fields_command)
+        Followability::LOCALE_PATHS.each do |path|
+          copy_file path, "config/locales/followability.#{File.basename(path)}"
+        end
       end
     end
   end
