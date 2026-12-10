@@ -18,11 +18,12 @@ jobs:
         include:
           - { ruby: '3.2', rails: '7.2', db: postgresql }
           - { ruby: '4.0', rails: '8.1', db: postgresql }
+          - { ruby: '4.0', rails: '8.1', db: mysql }
 
     env:
       RAILS_VERSION: "~> ${{ matrix.rails }}.0"
       DB: ${{ matrix.db }}
-      DATABASE_URL: postgres://postgres:postgres@localhost:5432/followability_test
+      DATABASE_URL: ${{ matrix.db == 'mysql' && 'trilogy://root:root@127.0.0.1:3306/followability_test' || 'postgres://postgres:postgres@localhost:5432/followability_test' }}
 
     services:
       postgres:
@@ -33,6 +34,14 @@ jobs:
         ports: ['5432:5432']
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: followability_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "mysqladmin ping -proot" --health-interval 5s --health-timeout 5s --health-retries 20
 
     steps:
       - uses: actions/checkout@v7
