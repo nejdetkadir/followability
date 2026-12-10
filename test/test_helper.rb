@@ -5,30 +5,41 @@ require 'followability'
 
 require 'minitest/autorun'
 require_relative 'support/database'
+require_relative 'support/schema'
+require_relative 'support/models'
 
-ActiveRecord::Schema.define do
-  create_table :users, force: true do |t|
-    t.string :name
-  end
+module Followability
+  class TestCase < Minitest::Test
+    def setup
+      super
+      I18n.locale = :en
+      [Followability::Relationship, User, Company, Member, Post].each(&:delete_all)
+    end
 
-  create_table :followability_relationships, force: true do |t|
-    t.references :followerable, polymorphic: true, null: false
-    t.references :followable, polymorphic: true, null: false
-    t.integer :status
-    t.timestamps
-  end
-end
+    # Collects the followability events published while the block runs.
+    def capture_events(&)
+      events = []
+      subscriber = Followability.subscribe do |event|
+        events << [event.name.delete_suffix('.followability').to_sym, event.payload]
+      end
+      yield
+      events
+    ensure
+      ActiveSupport::Notifications.unsubscribe(subscriber)
+    end
 
-class User < ActiveRecord::Base
-  followability
+    def user(name = 'user', **attributes)
+      User.create!(name:, **attributes)
+    end
 
-  attr_reader :callback_calls
+    def assert_success(result, status)
+      assert_predicate result, :success?, "expected success, got #{result.inspect}"
+      assert_equal status, result.status
+    end
 
-  def follow_request_accepted_by_me(record, callback_name)
-    (@callback_calls ||= []) << [callback_name, record]
-  end
-
-  def follow_request_accepted_by_someone(record, callback_name)
-    (@callback_calls ||= []) << [callback_name, record]
+    def assert_failure(result, error)
+      assert_predicate result, :failure?, "expected failure, got #{result.inspect}"
+      assert_equal error, result.error
+    end
   end
 end

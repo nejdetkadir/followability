@@ -1,0 +1,85 @@
+# frozen_string_literal: true
+
+module Followability
+  module Model
+    # Runs one action: checks the target, wraps the writes in a transaction,
+    # turns unique-index races into results and publishes the event.
+    # @api private
+    class Operation
+      ALREADY_EXISTS = {
+        block: :already_blocking,
+        mute: :already_muting
+      }.freeze
+
+      attr_reader :action, :actor, :target
+
+      def initialize(action, actor, target)
+        @action = action
+        @actor = actor
+        @target = target
+      end
+
+      def call(check_followable:)
+        if (code = precondition_error(check_followable))
+          return failure(code)
+        end
+
+        result = actor.class.transaction(requires_new: true) { yield self }
+        result.publish
+      rescue ActiveRecord::RecordNotUnique
+        failure(already_exists_error)
+      rescue ActiveRecord::RecordInvalid => e
+        failure(:record_invalid, e.record)
+      end
+
+      def success(status, relationship, event:)
+        Result.success(action:, status:, actor:, target:, relationship:, event:)
+      end
+
+      def failure(error, relationship = nil)
+        Result.failure(action:, error:, actor:, target:, relationship:)
+      end
+
+      def relationship(from, to, kind)
+        Relationship.find_by(followerable: from, followable: to, kind:)
+      end
+
+      def create!(from, to, kind, status = :accepted)
+        Relationship.create!(followerable: from, followable: to, kind:, status:)
+      end
+
+      # Ensures an accepted follow from +from+ to +to+ (used by friendship mode).
+      def accept_follow!(from, to)
+        existing = relationship(from, to, :follow)
+        return create!(from, to, :follow) unless existing
+
+        existing.update!(status: :accepted) unless existing.accepted?
+        existing
+      end
+
+      def destroy_follow(from, to)
+        relationship(from, to, :follow)&.destroy!
+      end
+
+      def friendship?
+        actor.followability_config.friendship? && Model.same_type?(actor, target)
+      end
+
+      private
+
+      def precondition_error(check_followable)
+        return :record_invalid unless actor.persisted?
+        return :invalid_target unless Model.record?(target)
+        return :self if Model.same_record?(actor, target)
+
+        :not_followable if check_followable && !actor.followability_config.can_follow?(target.class)
+      end
+
+      def already_exists_error
+        ALREADY_EXISTS.fetch(action) do
+          relationship(actor, target, :follow)&.requested? ? :already_requested : :already_following
+        end
+      end
+    end
+  end
+end
