@@ -29,6 +29,11 @@ class TestFollowability < Minitest::Test
     refute @alice.following?(@bob)
   end
 
+  def test_locales_are_loaded_without_copying_them
+    assert_equal 'You can not run this action for yourself',
+                 I18n.t('followability.errors.follow.unfollow.myself')
+  end
+
   def test_accept_callbacks_receive_the_other_participant
     @alice.send_follow_request_to(@bob)
     @bob.accept_follow_request_of(@alice)

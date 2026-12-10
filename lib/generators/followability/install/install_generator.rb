@@ -21,7 +21,7 @@ module Followability
       end
 
       def locale_source
-        File.expand_path('../../../config/locales/en.yml', __dir__)
+        File.expand_path('../../../../config/locales/en.yml', __dir__)
       end
 
       def locale_destination

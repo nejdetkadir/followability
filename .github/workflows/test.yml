@@ -2,17 +2,37 @@ name: test
 
 on:
   push:
-    branches: [main]
+    branches: [main, next]
   pull_request:
 
 jobs:
   test:
     runs-on: ubuntu-latest
-    name: Ruby ${{ matrix.ruby }}
+    name: Ruby ${{ matrix.ruby }} · Rails ${{ matrix.rails }} · ${{ matrix.db }}
     strategy:
       fail-fast: false
       matrix:
         ruby: ['3.2', '3.3', '3.4', '4.0']
+        rails: ['7.2', '8.0', '8.1']
+        db: [sqlite3]
+        include:
+          - { ruby: '3.2', rails: '7.2', db: postgresql }
+          - { ruby: '4.0', rails: '8.1', db: postgresql }
+
+    env:
+      RAILS_VERSION: "~> ${{ matrix.rails }}.0"
+      DB: ${{ matrix.db }}
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/followability_test
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: followability_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
 
     steps:
       - uses: actions/checkout@v7
