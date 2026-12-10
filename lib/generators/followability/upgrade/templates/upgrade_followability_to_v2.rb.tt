@@ -1,0 +1,75 @@
+# Converts followability 1.x data to the 2.0 schema.
+#
+# 1.x stored one status per row: requested (0), blocked (1), following (2).
+# 2.0 stores a kind (follow 0, block 1, mute 2) and a status (requested 0, accepted 1),
+# with at most one row per (actor, target, kind).
+#
+# The migration also enforces the 2.0 rules on existing data: it deletes rows without a
+# status, rows where a record relates to itself, duplicate rows (keeping the accepted, then
+# the oldest one) and follows between two records when either blocks the other.
+class UpgradeFollowabilityToV2 < ActiveRecord::Migration<%= migration_version %>
+  TABLE = :followability_relationships
+  UNIQUE_COLUMNS = %i[followerable_type followerable_id followable_type followable_id kind].freeze
+
+  def up
+    add_column TABLE, :kind, :integer, null: false, default: 0
+
+    execute "DELETE FROM #{TABLE} WHERE status IS NULL"
+    execute "DELETE FROM #{TABLE} WHERE followerable_type = followable_type AND followerable_id = followable_id"
+    execute "UPDATE #{TABLE} SET kind = 1 WHERE status = 1"
+    execute "UPDATE #{TABLE} SET status = 1 WHERE status IN (1, 2)"
+
+    delete_ids <<~SQL
+      SELECT r.id FROM #{TABLE} r
+      INNER JOIN #{TABLE} k
+        ON k.followerable_type = r.followerable_type AND k.followerable_id = r.followerable_id
+       AND k.followable_type = r.followable_type AND k.followable_id = r.followable_id
+       AND k.kind = r.kind
+       AND (k.status > r.status OR (k.status = r.status AND k.id < r.id))
+    SQL
+
+    delete_ids <<~SQL
+      SELECT f.id FROM #{TABLE} f
+      INNER JOIN #{TABLE} b
+        ON b.kind = 1
+       AND ((b.followerable_type = f.followerable_type AND b.followerable_id = f.followerable_id
+             AND b.followable_type = f.followable_type AND b.followable_id = f.followable_id)
+         OR (b.followerable_type = f.followable_type AND b.followerable_id = f.followable_id
+             AND b.followable_type = f.followerable_type AND b.followable_id = f.followerable_id))
+      WHERE f.kind = 0
+    SQL
+
+    change_column_default TABLE, :kind, from: 0, to: nil
+    change_column_null TABLE, :status, false
+    change_column_default TABLE, :status, from: nil, to: 1
+
+    remove_index TABLE, column: %i[followerable_type followerable_id], if_exists: true
+    remove_index TABLE, column: %i[followable_type followable_id], if_exists: true
+    add_index TABLE, UNIQUE_COLUMNS, unique: true, name: "index_followability_relationships_uniqueness"
+    add_index TABLE, %i[followable_type followable_id kind status], name: "index_followability_relationships_on_target"
+  end
+
+  # Mutes have no 1.x equivalent and are deleted; removed duplicates are not restored.
+  def down
+    remove_index TABLE, name: "index_followability_relationships_on_target"
+    remove_index TABLE, name: "index_followability_relationships_uniqueness"
+
+    execute "DELETE FROM #{TABLE} WHERE kind = 2"
+    execute "UPDATE #{TABLE} SET status = 2 WHERE kind = 0 AND status = 1"
+    execute "UPDATE #{TABLE} SET status = 1 WHERE kind = 1"
+
+    change_column_default TABLE, :status, from: 1, to: nil
+    change_column_null TABLE, :status, true
+    remove_column TABLE, :kind
+
+    add_index TABLE, %i[followerable_type followerable_id]
+    add_index TABLE, %i[followable_type followable_id]
+  end
+
+  private
+
+  # The derived table lets MySQL delete from the table it selects from.
+  def delete_ids(select_sql)
+    execute "DELETE FROM #{TABLE} WHERE id IN (SELECT id FROM (#{select_sql}) ids)"
+  end
+end
