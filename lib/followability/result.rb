@@ -10,6 +10,7 @@ module Followability
   #   result.status       # => :following or :requested
   #   result.relationship # => #<Followability::Relationship ...>
   class Result
+    # Error code => exception class raised by bang actions.
     ERROR_CLASSES = {
       self: SelfActionError,
       invalid_target: InvalidTargetError,
@@ -28,6 +29,7 @@ module Followability
       record_invalid: ActionError
     }.freeze
 
+    # Every error code an action can return.
     ERRORS = ERROR_CLASSES.keys.freeze
 
     # @return [Symbol] the action that was performed, for example +:follow+
@@ -45,10 +47,15 @@ module Followability
     # @return [Symbol, nil] the event published for this result
     attr_reader :event
 
+    # Builds a successful result.
+    # @api private
     def self.success(action:, status:, actor:, target:, relationship: nil, event: nil)
       new(action:, status:, actor:, target:, relationship:, event:)
     end
 
+    # Builds a failed result.
+    # @raise [ArgumentError] for an unknown error code
+    # @api private
     def self.failure(action:, error:, actor:, target:, relationship: nil)
       raise ArgumentError, "unknown followability error: #{error.inspect}" unless ERROR_CLASSES.key?(error)
 
@@ -96,6 +103,8 @@ module Followability
       self
     end
 
+    # @return [String] a short summary, for example
+    #   +#<Followability::Result action=:follow status=:following>+
     def inspect
       outcome = success? ? "status=#{status.inspect}" : "error=#{error.inspect}"
       "#<#{self.class.name} action=#{action.inspect} #{outcome}>"

@@ -3,6 +3,7 @@
 module Followability
   module Model
     # Defines the associations of a followability model.
+    # @api private
     module Associations
       RELATIONSHIP = 'Followability::Relationship'
 

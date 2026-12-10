@@ -13,4 +13,11 @@ require 'rubocop/rake_task'
 
 RuboCop::RakeTask.new
 
+require_relative 'tasks/llms'
+
+namespace :docs do
+  desc 'Regenerate llms-full.txt from README.md and docs/'
+  task(:llms) { LlmsFull.write }
+end
+
 task default: %i[test rubocop]

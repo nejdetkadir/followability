@@ -4,6 +4,7 @@ require 'rails/generators'
 require 'rails/generators/active_record/migration'
 
 module Followability
+  # Rails generators: install, upgrade and counter_cache.
   module Generators
     # Shared helpers for followability's migration generators.
     module MigrationHelpers

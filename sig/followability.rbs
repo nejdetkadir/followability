@@ -1,4 +1,171 @@
+# Public API of followability 2.x.
+#
+# Model instances are typed as `untyped` because the followability methods are mixed into
+# your own Active Record classes.
 module Followability
   VERSION: String
-  # See the writing guide of rbs: https://github.com/ruby/rbs#guides
+  LOCALE_PATHS: Array[String]
+  EVENTS: Array[Symbol]
+  EVENT_NAMESPACE: String
+
+  type event = :follow | :follow_requested | :follow_request_accepted | :follow_request_declined
+             | :follow_request_cancelled | :unfollow | :follower_removed | :block | :unblock
+             | :mute | :unmute
+
+  type error_code = :self | :invalid_target | :not_followable | :blocked | :blocked_by
+                  | :already_following | :already_requested | :already_blocking | :already_muting
+                  | :not_following | :no_request | :not_follower | :not_blocking | :not_muting
+                  | :record_invalid
+
+  type status = :following | :requested | :unfollowed | :accepted | :declined | :cancelled
+              | :removed | :blocked | :unblocked | :muted | :unmuted
+
+  type action = :follow | :unfollow | :accept_follow_request | :decline_follow_request
+              | :cancel_follow_request | :remove_follower | :block | :unblock | :mute | :unmute
+
+  # Subscribes to one event, or to every followability event when `event` is nil.
+  def self.subscribe: (?(event | String)? event) { (ActiveSupport::Notifications::Event) -> void } -> untyped
+  def self.event_name: (event) -> String
+
+  class Error < StandardError
+  end
+
+  class ConfigurationError < Error
+  end
+
+  class ActionError < Error
+    attr_reader result: Result
+    def initialize: (Result result) -> void
+    def code: () -> error_code
+  end
+
+  class SelfActionError < ActionError
+  end
+
+  class InvalidTargetError < ActionError
+  end
+
+  class BlockedError < ActionError
+  end
+
+  class AlreadyExistsError < ActionError
+  end
+
+  class NotFoundError < ActionError
+  end
+
+  class Result
+    ERROR_CLASSES: Hash[error_code, singleton(ActionError)]
+    ERRORS: Array[error_code]
+
+    attr_reader action: action
+    attr_reader status: status?
+    attr_reader error: error_code?
+    attr_reader relationship: Relationship?
+    attr_reader actor: untyped
+    attr_reader target: untyped
+    attr_reader event: event?
+
+    def self.success: (action: action, status: status, actor: untyped, target: untyped,
+                       ?relationship: Relationship?, ?event: event?) -> Result
+    def self.failure: (action: action, error: error_code, actor: untyped, target: untyped,
+                       ?relationship: Relationship?) -> Result
+
+    def success?: () -> bool
+    def failure?: () -> bool
+    def message: () -> String?
+    def to_error: () -> ActionError
+  end
+
+  class Relationship
+    def actor: () -> untyped
+    def target: () -> untyped
+    def follow?: () -> bool
+    def block?: () -> bool
+    def mute?: () -> bool
+    def requested?: () -> bool
+    def accepted?: () -> bool
+  end
+
+  module Model
+    # Extended into ActiveRecord::Base.
+    module Macro
+      def followability?: () -> bool
+      def followability: (?can_follow: Array[String | Class]?, ?friendship: bool,
+                          ?counter_cache: bool) -> void
+    end
+
+    class Config
+      attr_reader base_class: Class
+      def friendship?: () -> bool
+      def counter_cache?: () -> bool
+      def can_follow?: (Class klass) -> bool
+      def can_follow_names: () -> Array[String]
+    end
+
+    module Actions
+      ACTIONS: Array[action]
+
+      def follow_approval_required?: (untyped follower) -> bool
+
+      def follow: (untyped target) -> Result
+      def unfollow: (untyped target) -> Result
+      def accept_follow_request: (untyped follower) -> Result
+      def decline_follow_request: (untyped follower) -> Result
+      def cancel_follow_request: (untyped target) -> Result
+      def remove_follower: (untyped follower) -> Result
+      def block: (untyped target) -> Result
+      def unblock: (untyped target) -> Result
+      def mute: (untyped target) -> Result
+      def unmute: (untyped target) -> Result
+
+      def follow!: (untyped target) -> Result
+      def unfollow!: (untyped target) -> Result
+      def accept_follow_request!: (untyped follower) -> Result
+      def decline_follow_request!: (untyped follower) -> Result
+      def cancel_follow_request!: (untyped target) -> Result
+      def remove_follower!: (untyped follower) -> Result
+      def block!: (untyped target) -> Result
+      def unblock!: (untyped target) -> Result
+      def mute!: (untyped target) -> Result
+      def unmute!: (untyped target) -> Result
+    end
+
+    module Predicates
+      def following?: (untyped record) -> bool
+      def followed_by?: (untyped record) -> bool
+      def friends_with?: (untyped record) -> bool
+      def follow_requested?: (untyped record) -> bool
+      def follow_request_from?: (untyped record) -> bool
+      def blocking?: (untyped record) -> bool
+      def blocked_by?: (untyped record) -> bool
+      def muting?: (untyped record) -> bool
+      def muted_by?: (untyped record) -> bool
+    end
+
+    # Lists return ActiveRecord relations of the requested type.
+    module Readers
+      def followers: (?(Class | String | Symbol)? type) -> untyped
+      def following: (?(Class | String | Symbol)? type) -> untyped
+      def incoming_follow_requests: (?(Class | String | Symbol)? type) -> untyped
+      def outgoing_follow_requests: (?(Class | String | Symbol)? type) -> untyped
+      def friends: () -> untyped
+    end
+
+    module Scopes
+      def followed_by: (untyped actor) -> untyped
+      def followers_of: (untyped target) -> untyped
+      def not_blocked_by: (untyped actor) -> untyped
+      def not_blocking: (untyped target) -> untyped
+      def not_muted_by: (untyped actor) -> untyped
+    end
+
+    module CounterCache
+      def reset_followability_counters!: () -> self
+
+      module ClassMethods
+        def reset_followability_counters: () -> Integer
+      end
+    end
+  end
 end

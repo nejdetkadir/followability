@@ -15,11 +15,13 @@ module Followability
 
       desc 'Creates the followability_relationships migration.'
 
+      # Writes db/migrate/<timestamp>_create_followability_relationships.rb.
       def create_migration_file
         migration_template 'create_followability_relationships.rb.tt',
                            File.join(db_migrate_path, 'create_followability_relationships.rb')
       end
 
+      # Copies the locale files when --locales is given.
       def copy_locales
         return unless options[:locales]
 

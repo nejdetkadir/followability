@@ -14,6 +14,7 @@ require_relative 'followability/model'
 module Followability
   autoload :Relationship, 'followability/relationship'
 
+  # The locale files shipped with the gem (English and Turkish).
   LOCALE_PATHS = Dir[File.expand_path('../config/locales/*.yml', __dir__)].freeze
 end
 
