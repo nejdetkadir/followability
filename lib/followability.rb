@@ -1,13 +1,11 @@
 # frozen_string_literal: true
 
-require_relative 'followability/version'
 require 'active_support'
 require 'active_record'
-require 'active_model'
+
+require_relative 'followability/version'
 
 module Followability
-  extend ActiveSupport::Autoload
-
   require_relative 'followability/followable/associations'
   require_relative 'followability/followable/callbacks'
   require_relative 'followability/followable/actions/common'
@@ -15,8 +13,13 @@ module Followability
   require_relative 'followability/followable/actions/block'
   require_relative 'followability/followable'
   require_relative 'followability/relationship'
-  require_relative 'followability/generators/install_generator'
+
+  LOCALE_PATHS = Dir[File.expand_path('../config/locales/*.yml', __dir__)].freeze
 end
+
+I18n.load_path |= Followability::LOCALE_PATHS
+
+require_relative 'followability/railtie' if defined?(Rails::Railtie)
 
 ActiveSupport.on_load(:active_record) do
   extend Followability::Followable
