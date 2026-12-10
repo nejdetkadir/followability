@@ -51,16 +51,20 @@ bundle exec yard stats --list-undoc         # check API docs coverage
 1. One row per (actor, target, kind), enforced by the unique index. `requested` exists only
    for `follow`.
 2. A block deletes follows and requests in both directions, in the same transaction.
-3. Every action goes through `Operation#call`, which wraps it in `transaction(requires_new:
-   true)`, turns `RecordNotUnique` into an `:already_*` result and publishes the event after
-   all transactions commit. Failures publish nothing.
+3. Every action goes through `Operation#call`. It opens `transaction(requires_new: true)` on
+   every connection pool involved, locks both participants' rows in a fixed order (this
+   serializes actions on a pair and prevents deadlocks), turns `RecordNotUnique` into an
+   `:already_*` result and publishes the event after all transactions commit, outside the
+   `rescue`. Failures publish nothing.
 4. Actions return `Result`; only bang methods raise. Predicates never raise.
 5. Type columns hold `polymorphic_name` (the STI base class). Never compare with
    `record.class.name`; use `Model.same_record?` / `Model.same_type?` or let Active Record
    build the polymorphic condition (`where(followerable: record)`).
 6. Accepted follows change only through `Relationship` callbacks (create/update/destroy) so
    counter caches stay right. Don't use `delete_all` / `update_all` on follow rows in
-   library code.
+   library code. The generated associations are read-only (`Associations::ReadOnly`).
+7. `Model.setup` refuses to replace methods the model already defines. Add any new public
+   method name to the modules it checks.
 
 ## Adding or changing an action
 
@@ -77,6 +81,8 @@ bundle exec yard stats --list-undoc         # check API docs coverage
 
 - Ruby 3.2 syntax, single quotes, 120 columns; RuboCop config in `.rubocop.yml`.
 - Public methods have YARD comments; internal ones are marked `@api private`.
+- Concurrency tests (`test/followability/concurrency_test.rb`) run only on PostgreSQL and
+  MySQL; run them locally with Docker before touching `Operation`.
 - Tests: one file per area under `test/followability/`. Use `Followability::TestCase`
   helpers (`user`, `assert_success`, `assert_failure`, `capture_events`). Generator tests run
   the generated migrations against the database.

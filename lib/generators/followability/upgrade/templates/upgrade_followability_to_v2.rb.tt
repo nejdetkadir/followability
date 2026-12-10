@@ -25,7 +25,9 @@ class UpgradeFollowabilityToV2 < ActiveRecord::Migration<%= migration_version %>
         ON k.followerable_type = r.followerable_type AND k.followerable_id = r.followerable_id
        AND k.followable_type = r.followable_type AND k.followable_id = r.followable_id
        AND k.kind = r.kind
-       AND (k.status > r.status OR (k.status = r.status AND k.id < r.id))
+       AND (k.status > r.status
+            OR (k.status = r.status AND k.created_at < r.created_at)
+            OR (k.status = r.status AND k.created_at = r.created_at AND k.id < r.id))
     SQL
 
     delete_ids <<~SQL

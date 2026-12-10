@@ -17,6 +17,10 @@ A unique index on `(actor, target, kind)` allows at most one follow, one block a
 per ordered pair. "Requested" and "accepted" can never coexist, and duplicate rows can't be
 created, even by concurrent requests.
 
+The associations are **read-only**: `user.following << other`, `user.followers.delete(x)`,
+`user.following = [...]` and similar writers raise `Followability::Error`, because they
+would skip the rules, the counter caches and the events. Use the actions instead.
+
 The rows are `Followability::Relationship` records. `relationship.actor` and
 `relationship.target` return the two records. The raw rows are available through
 `incoming_followability_relationships` and `outgoing_followability_relationships`, for
@@ -27,7 +31,8 @@ example to show "requested 3 days ago".
 - A follow is **accepted** right away unless the target's
   `follow_approval_required?(follower)` returns true, in which case it is **requested**.
 - A **block** deletes follows and requests in both directions and prevents new follows
-  either way. Two records can block each other, and each block is lifted only by its own
+  either way. It publishes one `block` event; the follows it removes don't publish
+  `unfollow` events. Two records can block each other, and each block is lifted only by its own
   `unblock`.
 - A **mute** doesn't affect follows. Use it to filter feeds (`not_muted_by`).
 - Nobody can follow, block or mute themselves. Identity compares the polymorphic base class
@@ -66,17 +71,51 @@ A `Result` is always truthy, so check `success?`.
 | `:record_invalid` | `Followability::ActionError` | the actor is unsaved, or validation failed (`result.relationship.errors`) |
 
 All of these inherit from `Followability::ActionError`, which exposes `#code` and `#result`.
-`Followability::ConfigurationError` is raised for invalid declarations, such as declaring
-followability on an STI subclass or enabling `counter_cache` without the columns.
+`Followability::ConfigurationError` is raised for invalid declarations: declaring
+followability on an STI subclass or twice, enabling `counter_cache` without the columns, or
+declaring it on a model that already defines a method or association followability adds
+(for example its own `friends` or `block`). The approval hook `follow_approval_required?`
+is the exception: it is meant to be defined by you, before or after the declaration.
 
-## Transactions and events
+## Transactions, concurrency and events
 
 Each action runs in its own transaction, nested as a savepoint when you call it inside
-yours. If two requests race for the same relationship, the loser gets an `:already_*`
-result instead of an exception, and your outer transaction stays usable.
+yours. At the start of an action it locks both records' rows (`SELECT ... FOR UPDATE`,
+always in the same order), so actions on the same pair run one after another:
+
+- a double-clicked "unfollow" returns `:unfollowed` and then `:not_following`, and counters
+  never drift;
+- a follow that races a block either finishes first and is removed by the block, or sees
+  the block and fails with `:blocked_by`;
+- two records blocking each other at the same moment don't deadlock.
+
+The locks are held only for the action's few statements. SQLite ignores row locks because
+it already serializes write transactions. If two inserts still race on the unique index,
+the loser gets an `:already_*` result instead of an exception, and your outer transaction
+stays usable.
 
 Events are published only after **all** surrounding transactions commit. If the transaction
-rolls back, nothing is published. See [api.md#events](api.md#events).
+rolls back, nothing is published. An exception raised by a subscriber propagates to the
+caller, but the action has already committed. See [api.md#events](api.md#events).
+
+If you roll back a transaction that contained actions, records you hold in memory keep the
+adjusted counter values. Rails' own counter caches behave the same way. Call `reload` after
+a rollback.
+
+### Multiple databases
+
+`Followability::Relationship` inherits from `ActiveRecord::Base` by default. If your models
+connect through `ApplicationRecord.connects_to`, make the relationship model inherit from it
+so both use the same connection and every action stays in one transaction:
+
+```ruby
+# config/initializers/followability.rb
+Followability.parent_class = "ApplicationRecord"
+```
+
+Set it before `Followability::Relationship` is first used; setting it later raises
+`Followability::ConfigurationError`. When the connections still differ, actions open a
+transaction on each one, but they can't be atomic across databases.
 
 ## Messages
 

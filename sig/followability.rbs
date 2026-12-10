@@ -26,6 +26,8 @@ module Followability
   # Subscribes to one event, or to every followability event when `event` is nil.
   def self.subscribe: (?(event | String)? event) { (ActiveSupport::Notifications::Event) -> void } -> untyped
   def self.event_name: (event) -> String
+  def self.parent_class: () -> String
+  def self.parent_class=: (String | Class name) -> void
 
   class Error < StandardError
   end

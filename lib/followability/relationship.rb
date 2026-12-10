@@ -6,7 +6,7 @@ module Followability
   #
   # +followerable+ is the actor and +followable+ the target; {#actor} and
   # {#target} are readable aliases.
-  class Relationship < ActiveRecord::Base
+  class Relationship < Followability.parent_class.constantize
     self.table_name = 'followability_relationships'
 
     enum :kind, { follow: 0, block: 1, mute: 2 }, validate: true

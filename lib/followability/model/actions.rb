@@ -147,7 +147,7 @@ module Followability
 
       ACTIONS.each do |action|
         define_method(:"#{action}!") do |target|
-          result = public_send(action, target)
+          result = Actions.instance_method(action).bind_call(self, target)
           raise result.to_error if result.failure?
 
           result

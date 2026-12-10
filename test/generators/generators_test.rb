@@ -143,6 +143,15 @@ class UpgradeGeneratorTest < Rails::Generators::TestCase
     assert_equal 2, Followability::Relationship.count
   end
 
+  def test_duplicates_keep_the_oldest_row_even_with_a_higher_id
+    insert(@alice, @bob, V1_REQUESTED, created_at: '2024-01-02 00:00:00')
+    insert(@alice, @bob, V1_REQUESTED, created_at: '2024-01-01 00:00:00')
+
+    upgrade!
+
+    assert_equal Time.utc(2024, 1, 1), Followability::Relationship.sole.created_at.utc
+  end
+
   def test_removes_invalid_rows
     insert(@alice, @alice, V1_FOLLOWING)
     insert(@alice, @bob, nil)
@@ -177,12 +186,13 @@ class UpgradeGeneratorTest < Rails::Generators::TestCase
 
   private
 
-  def insert(actor, target, status)
+  def insert(actor, target, status, created_at: nil)
+    timestamp = created_at ? "'#{created_at}'" : 'CURRENT_TIMESTAMP'
     ActiveRecord::Base.connection.execute(<<~SQL.squish)
       INSERT INTO followability_relationships
         (followerable_type, followerable_id, followable_type, followable_id, status, created_at, updated_at)
       VALUES ('User', #{actor.id}, 'User', #{target.id}, #{status.nil? ? 'NULL' : status},
-              CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+              #{timestamp}, #{timestamp})
     SQL
   end
 
@@ -193,6 +203,12 @@ class UpgradeGeneratorTest < Rails::Generators::TestCase
     Followability::Relationship.reset_column_information
     path
   end
+end
+
+# A model whose table name differs from the generator argument's guess.
+class Brand < ActiveRecord::Base
+  self.table_name = 'companies'
+  followability
 end
 
 class CounterCacheGeneratorTest < Rails::Generators::TestCase
@@ -225,5 +241,21 @@ class CounterCacheGeneratorTest < Rails::Generators::TestCase
   ensure
     Company.delete_all
     Followability::Relationship.delete_all
+  end
+
+  def test_uses_the_model_table_name
+    acme = Brand.create!(name: 'acme')
+    globex = Brand.create!(name: 'globex')
+    acme.follow(globex)
+
+    run_generator %w[Brand]
+    path = migration_file_name('db/migrate/add_followability_counters_to_brands.rb')
+    run_migration(path)
+    Brand.reset_column_information
+
+    assert_equal [1, 0], Brand.order(:id).pluck(:following_count)
+
+    run_migration(path, :down)
+    Brand.reset_column_information
   end
 end

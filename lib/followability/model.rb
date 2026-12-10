@@ -104,6 +104,21 @@ module Followability
           raise ConfigurationError, "declare followability on #{klass.base_class.name}; STI subclasses inherit it"
         end
         raise ConfigurationError, "#{klass.name} already declares followability" if klass.followability?
+
+        clashes = defined_names.select { |name| klass.method_defined?(name) || klass.private_method_defined?(name) }
+        return if clashes.empty?
+
+        raise ConfigurationError,
+              "#{klass.name} already defines #{clashes.join(', ')}; followability would replace " \
+              'them. Rename them or declare followability first.'
+      end
+
+      # Instance methods followability adds, which must not already exist on the model.
+      # The approval hook is meant to be overridden, so it may already be defined.
+      def defined_names
+        @defined_names ||= (
+          Associations.names + [Readers, Predicates, Actions].flat_map(&:public_instance_methods)
+        ).uniq - [:follow_approval_required?]
       end
     end
   end
