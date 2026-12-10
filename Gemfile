@@ -17,6 +17,6 @@ end
 
 case ENV.fetch('DB', 'sqlite3')
 when 'postgresql' then gem 'pg', '>= 1.1'
+when 'sqlite3' then gem 'sqlite3', '>= 2.0'
 when 'mysql' then gem 'trilogy', '>= 2.7'
-else gem 'sqlite3', '>= 2.0'
 end

@@ -12,6 +12,12 @@ module GeneratorTestHelpers
   def self.included(base)
     base.destination DESTINATION
     base.setup :prepare_destination
+    base.setup :clean_database
+  end
+
+  # Generator tests do not inherit Followability::TestCase, so they clean up themselves.
+  def clean_database
+    [Followability::Relationship, User, Company, Member, Page, Post].each(&:delete_all)
   end
 
   # Loads a generated migration and runs it in the given direction.
