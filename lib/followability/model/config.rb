@@ -7,8 +7,6 @@ module Followability
       attr_reader :base_class, :friendship, :counter_cache
 
       def initialize(base_class:, can_follow:, friendship:, counter_cache:)
-        raise ConfigurationError, 'counter_cache is not available yet' if counter_cache
-
         @base_class = base_class
         @can_follow = Array(can_follow || base_class).freeze
         @friendship = friendship ? true : false

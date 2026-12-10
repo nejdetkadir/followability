@@ -27,6 +27,8 @@ Metrics/AbcSize:
 
 Metrics/BlockLength:
   Max: 30
+  Exclude:
+    - 'test/support/schema.rb'
 
 Metrics/ParameterLists:
   CountKeywordArgs: false

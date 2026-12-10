@@ -7,6 +7,7 @@ require_relative 'model/predicates'
 require_relative 'model/operation'
 require_relative 'model/actions'
 require_relative 'model/scopes'
+require_relative 'model/counter_cache'
 
 module Followability
   # Everything a model gets from the +followability+ macro.
@@ -46,6 +47,10 @@ module Followability
         Associations.define(klass)
         klass.include Readers, Predicates, Actions
         klass.extend Scopes
+        return unless klass.followability_config.counter_cache?
+
+        klass.include CounterCache
+        klass.extend CounterCache::ClassMethods
       end
 
       # @return [Boolean] whether +object+ is a persisted followability-enabled record

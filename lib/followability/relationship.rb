@@ -18,6 +18,10 @@ module Followability
     validate :blocks_and_mutes_are_accepted
     validate :actor_is_not_target
 
+    after_create { Model::CounterCache.apply(self, 1) if counts? }
+    after_destroy { Model::CounterCache.apply(self, -1) if counts? }
+    after_update :update_counters_on_status_change
+
     alias_attribute :actor_id, :followerable_id
     alias_attribute :target_id, :followable_id
 
@@ -32,6 +36,17 @@ module Followability
     end
 
     private
+
+    # Accepted follows are what the counter caches count.
+    def counts?
+      follow? && accepted?
+    end
+
+    def update_counters_on_status_change
+      return unless follow? && saved_change_to_status?
+
+      Model::CounterCache.apply(self, accepted? ? 1 : -1)
+    end
 
     def blocks_and_mutes_are_accepted
       errors.add(:status, :inclusion) if !follow? && requested?
