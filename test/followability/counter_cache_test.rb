@@ -28,6 +28,27 @@ class CounterCacheTest < Followability::TestCase
     refute_predicate @alice, :changed?
   end
 
+  def test_in_memory_records_stay_in_sync_for_every_action
+    @bob.update!(private_account: true)
+
+    @alice.follow(@bob)
+    @bob.accept_follow_request(@alice)
+
+    assert_equal [1, 1], [@alice.following_count, @bob.followers_count]
+
+    @alice.unfollow(@bob)
+
+    assert_equal [0, 0], [@alice.following_count, @bob.followers_count]
+
+    @bob.update!(private_account: false)
+    @alice.follow(@bob)
+    @bob.block(@alice)
+
+    assert_equal [0, 0], [@alice.following_count, @bob.followers_count]
+    refute_predicate @alice, :changed?
+    refute_predicate @bob, :changed?
+  end
+
   def test_requests_count_only_once_accepted
     @bob.update!(private_account: true)
     @alice.follow(@bob)

@@ -40,8 +40,13 @@ module Followability
         Result.failure(action:, error:, actor:, target:, relationship:)
       end
 
+      # Finds the row and attaches the records we already hold, so callbacks
+      # (counter caches) can update them in memory without extra queries.
       def relationship(from, to, kind)
-        Relationship.find_by(followerable: from, followable: to, kind:)
+        Relationship.find_by(followerable: from, followable: to, kind:)&.tap do |row|
+          row.association(:followerable).target = from
+          row.association(:followable).target = to
+        end
       end
 
       def create!(from, to, kind, status = :accepted)
