@@ -5,6 +5,8 @@ ActiveRecord::Schema.define do
     t.string :type
     t.string :name
     t.boolean :private_account, null: false, default: false
+    t.integer :followers_count, null: false, default: 0
+    t.integer :following_count, null: false, default: 0
   end
 
   create_table :companies, force: true do |t|
@@ -14,6 +16,12 @@ ActiveRecord::Schema.define do
   create_table :members, force: true do |t|
     t.string :name
     t.boolean :closed, null: false, default: false
+    t.integer :followers_count, null: false, default: 0
+    t.integer :following_count, null: false, default: 0
+  end
+
+  create_table :pages, force: true do |t|
+    t.string :name
   end
 
   create_table :posts, force: true do |t|

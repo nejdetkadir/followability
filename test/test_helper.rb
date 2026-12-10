@@ -13,7 +13,7 @@ module Followability
     def setup
       super
       I18n.locale = :en
-      [Followability::Relationship, User, Company, Member, Post].each(&:delete_all)
+      [Followability::Relationship, User, Company, Member, Page, Post].each(&:delete_all)
     end
 
     # Collects the followability events published while the block runs.
