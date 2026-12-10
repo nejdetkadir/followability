@@ -7,11 +7,11 @@
 # Followability
 Implements the social network followable functionality for your Active Record models
 
-## Installation
-```ruby
-gem 'followability', github: 'nejdetkadir/followability', branch: 'main'
-```
+## Requirements
+- Ruby >= 2.7
+- Rails (Active Record) >= 7.0, including Rails 8.x
 
+## Installation
 Install the gem and add to the application's Gemfile by executing:
 ```bash
 $ bundle add followability
@@ -43,7 +43,7 @@ User.followability?
 ```
 
 ### Following actions
-Avaiable methods:
+Available methods:
 - decline_follow_request_of
 - remove_follow_request_for
 - send_follow_request_to
@@ -92,7 +92,7 @@ Avaiable methods:
 ```
 
 ### Blocking actions
-Avaiable methods:
+Available methods:
 - block
 - unblock
 - blocked?
@@ -114,7 +114,7 @@ Avaiable methods:
 ```
 
 ### Common
-Avaiable methods:
+Available methods:
 - myself?
 
 ### Usage
@@ -122,7 +122,7 @@ Avaiable methods:
 class User < ActiveRecord::Base
   followability
   
-  def follow_request_removed_by_someone(record)
+  def follow_request_removed_by_someone(record, _callback_name)
     unless myself?(record)
       # Do something
     end
@@ -131,7 +131,7 @@ end
 ```
 
 ### Relations
-Avaiable methods:
+Available methods:
 - follow_requests
 - pending_requests
 - followerable_relationships
@@ -186,29 +186,31 @@ Available methods:
 - unfollowed_by_someone
 - followability_triggered
 
+Every callback is called with two arguments: the other participant of the action and the callback name.
+
 ### Usage
 ```ruby
 class User < ActiveRecord::Base
   followability
 
-  def follow_request_sent_to_me(record)
+  def follow_request_sent_to_me(record, _callback_name)
     Notifications::FollowRequestSentToMeJob.perform_later(from_id: record.id)
   end
 
-  def follow_request_sent_to_someone(record); end
-  def follow_request_accepted_by_me(record); end
-  def follow_request_accepted_by_someone(record); end
-  def follow_request_declined_by_me(record); end
-  def follow_request_declined_by_someone(record); end
-  def follow_request_removed_by_me(record); end
-  def follow_request_removed_by_someone(record); end
-  def followable_blocked_by_me(record); end
-  def followable_blocked_by_someone(record); end
-  def followable_unblocked_by_me(record); end
-  def followable_unblocked_by_someone(record); end
-  def unfollowed_by_me(record); end
+  def follow_request_sent_to_someone(record, _callback_name); end
+  def follow_request_accepted_by_me(record, _callback_name); end
+  def follow_request_accepted_by_someone(record, _callback_name); end
+  def follow_request_declined_by_me(record, _callback_name); end
+  def follow_request_declined_by_someone(record, _callback_name); end
+  def follow_request_removed_by_me(record, _callback_name); end
+  def follow_request_removed_by_someone(record, _callback_name); end
+  def followable_blocked_by_me(record, _callback_name); end
+  def followable_blocked_by_someone(record, _callback_name); end
+  def followable_unblocked_by_me(record, _callback_name); end
+  def followable_unblocked_by_someone(record, _callback_name); end
+  def unfollowed_by_me(record, _callback_name); end
 
-  def unfollowed_by_someone(record)
+  def unfollowed_by_someone(record, _callback_name)
     Followability::RemoveFollowedUserJob.perform_later(user_id: record.id)
   end
 
