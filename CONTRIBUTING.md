@@ -35,3 +35,12 @@ agent followed [AGENTS.md](AGENTS.md).
 ## Code of conduct
 
 This project follows the [code of conduct](CODE_OF_CONDUCT.md).
+
+## Releasing (maintainer only)
+
+1. In a pull request, set `lib/followability/version.rb` and move "Unreleased" in
+   `CHANGELOG.md` under the new version and date.
+2. After it is merged and CI is green on `main`, tag that commit and push the tag:
+   `git tag v2.0.0 && git push origin v2.0.0`.
+3. The `release` workflow publishes the gem through RubyGems trusted publishing. The tag must
+   match `VERSION`, or the workflow fails without publishing.
