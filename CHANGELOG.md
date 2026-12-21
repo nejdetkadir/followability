@@ -1,4 +1,4 @@
-## [1.1.2] - 2026-12-11
+## [1.1.2] - 2026-12-21
 - Fixed: the gem failed to load on Rails 8.0+ (`enum` keyword syntax) (#19, #20)
 - Fixed: `unfollow` raised `NameError: uninitialized constant Followability::Followable::Relationship` (#13, #14)
 - Fixed: accept callbacks received the wrong record; both participants are now passed correctly (#15, #16)
