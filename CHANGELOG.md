@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [2.0.0] - 2026-12-21
+## [2.0.0] - 2026-12-22
 
 2.0.0 is a rewrite with a new API and schema. See
 [docs/upgrading-to-2.0.md](docs/upgrading-to-2.0.md); `rails g followability:upgrade`
