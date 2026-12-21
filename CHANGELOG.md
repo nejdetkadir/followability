@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-21
+
 2.0.0 is a rewrite with a new API and schema. See
 [docs/upgrading-to-2.0.md](docs/upgrading-to-2.0.md); `rails g followability:upgrade`
 migrates 1.x data.
@@ -64,7 +66,7 @@ migrates 1.x data.
 - `myself?`, `follow_requests`, `pending_requests`, `followerable_relationships`,
   `followable_relationships` and `blocks` (see the upgrade guide for their replacements).
 
-## [1.1.2] - 2026-12-11
+## [1.1.2] - 2026-12-21
 
 ### Fixed
 
@@ -109,8 +111,9 @@ migrates 1.x data.
 
 - Initial release.
 
-[Unreleased]: https://github.com/nejdetkadir/followability/compare/v1.1.1...next
-[1.1.2]: https://github.com/nejdetkadir/followability/compare/v1.1.1...1-1-stable
+[Unreleased]: https://github.com/nejdetkadir/followability/compare/v2.0.0...main
+[2.0.0]: https://github.com/nejdetkadir/followability/compare/v1.1.2...v2.0.0
+[1.1.2]: https://github.com/nejdetkadir/followability/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/nejdetkadir/followability/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/nejdetkadir/followability/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/nejdetkadir/followability/compare/v0.1.0...v1.0.0

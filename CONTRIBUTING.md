@@ -22,7 +22,7 @@ To test other databases or Rails versions, see the commands in [AGENTS.md](AGENT
 
 ## Pull requests
 
-- Branch from `next` while 2.x is in development; otherwise from `main`.
+- Branch from `main`.
 - Add tests for every behaviour change; CI runs Ruby 3.2–4.0 × Rails 7.2–8.1 on SQLite,
   PostgreSQL and MySQL.
 - Update `docs/`, `sig/followability.rbs` and `CHANGELOG.md` (under "Unreleased"), then run
