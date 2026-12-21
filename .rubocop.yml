@@ -1,5 +1,5 @@
 AllCops:
-  TargetRubyVersion: 2.7
+  TargetRubyVersion: 3.2
   NewCops: disable
   SuggestExtensions: false
 
@@ -24,6 +24,17 @@ Metrics/MethodLength:
 
 Metrics/AbcSize:
   Max: 30
+  Exclude:
+    - 'test/**/*'
 
 Metrics/BlockLength:
   Max: 30
+  Exclude:
+    - 'test/support/schema.rb'
+
+Metrics/ParameterLists:
+  CountKeywordArgs: false
+
+Metrics/ClassLength:
+  Exclude:
+    - 'test/**/*'

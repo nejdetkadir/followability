@@ -1,0 +1,9 @@
+--markup markdown
+--no-private
+--hide-api private
+--output-dir doc
+lib/**/*.rb
+-
+README.md
+docs/**/*.md
+CHANGELOG.md
